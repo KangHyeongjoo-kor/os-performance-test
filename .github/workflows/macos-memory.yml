@@ -1,0 +1,68 @@
+
+name: macOS Memory Management Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  memory-management:
+    runs-on: xcode-27
+    timeout-minutes: 5
+
+    steps:
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Check macOS Environment
+        run: |
+          sw_vers
+          python3 --version
+
+      - name: Test Memory Management
+        run: |
+          echo "===== System Memory Status ====="
+          vm_stat
+          echo ""
+          sysctl vm.swapusage || echo "Swap information unavailable"
+
+          echo ""
+          python3 - <<'PY'
+          import os
+          import subprocess
+
+          pid = os.getpid()
+          page_size = os.sysconf("SC_PAGE_SIZE")
+
+          def get_rss():
+              output = subprocess.check_output(
+                  ["ps", "-p", str(pid), "-o", "rss="],
+                  text=True
+              )
+              return int(output.strip()) / 1024
+
+          print("===== Memory Allocation Test =====")
+          print("PID:", pid)
+          print("Page size:", page_size, "bytes")
+          print("Requested allocation: 100 MiB")
+
+          before = get_rss()
+
+          data = bytearray(100 * 1024 * 1024)
+
+          for i in range(0, len(data), page_size):
+              data[i] = 1
+
+          after = get_rss()
+
+          print("")
+          print("RSS before: {:.2f} MiB".format(before))
+          print("RSS after:  {:.2f} MiB".format(after))
+          print("RSS change: {:.2f} MiB".format(after - before))
+          print("")
+          print("===== Test Completed =====")
+          PY
