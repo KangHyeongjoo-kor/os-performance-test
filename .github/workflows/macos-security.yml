@@ -1,0 +1,45 @@
+
+name: macOS Security Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: xcode-27
+    timeout-minutes: 5
+
+    steps:
+      - name: Check macOS Environment
+        run: sw_vers
+
+      - name: Test Security Features
+        shell: bash
+        run: |
+          echo "===== macOS Security Test ====="
+
+          check_status() {
+              if "$@"; then
+                  :
+              else
+                  echo "Command exit status: $?"
+              fi
+          }
+
+          echo ""
+          echo "[1] Gatekeeper"
+          check_status spctl --status
+
+          echo ""
+          echo "[2] System Integrity Protection (SIP)"
+          check_status csrutil status
+
+          echo ""
+          echo "[3] FileVault"
+          check_status fdesetup status
+
+          echo ""
+          echo "===== Test Completed ====="
