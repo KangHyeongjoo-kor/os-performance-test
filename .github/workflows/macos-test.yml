@@ -1,0 +1,90 @@
+
+name: macOS Performance Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  performance:
+    runs-on: xcode-27
+    timeout-minutes: 10
+
+    steps:
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Check macOS Environment
+        run: |
+          echo "===== macOS Environment ====="
+          sw_vers
+          uname -r
+          uname -m
+          echo "CPU:"
+          sysctl -n machdep.cpu.brand_string
+          echo "Logical CPUs:"
+          sysctl -n hw.ncpu
+          echo "RAM (bytes):"
+          sysctl -n hw.memsize
+          python3 --version
+
+      - name: Run Performance Test
+        run: |
+          python3 - <<'PY'
+          import csv
+          import platform
+          import statistics
+          import sys
+          import time
+
+          N = 10_000_000
+          REPEATS = 5
+
+          def workload():
+              total = 0
+              for i in range(N):
+                  total += (i * i) % 97
+              return total
+
+          print("===== Performance Test =====")
+          print("OS:", platform.system())
+          print("macOS:", platform.mac_ver()[0])
+          print("Python:", sys.version.split()[0])
+          print("Iterations:", N)
+
+          workload()
+
+          times = []
+
+          for trial in range(1, REPEATS + 1):
+              start = time.perf_counter()
+              result = workload()
+              elapsed = time.perf_counter() - start
+
+              times.append(elapsed)
+              print("Trial {}: {:.4f} s".format(trial, elapsed))
+
+          print("Average: {:.4f} s".format(statistics.mean(times)))
+          print("Minimum: {:.4f} s".format(min(times)))
+          print("Maximum: {:.4f} s".format(max(times)))
+          print("Checksum:", result)
+
+          with open("perf_results_macos.csv", "w", newline="") as f:
+              writer = csv.writer(f)
+              writer.writerow(["Trial", "Time (seconds)"])
+
+              for number, elapsed in enumerate(times, start=1):
+                  writer.writerow([number, "{:.4f}".format(elapsed)])
+
+          print("Saved: perf_results_macos.csv")
+          PY
+
+      - name: Save Experiment Results
+        uses: actions/upload-artifact@v6
+        with:
+          name: macos-performance-results
+          path: perf_results_macos.csv
