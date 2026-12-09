@@ -1,0 +1,86 @@
+
+name: macOS File System Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  filesystem:
+    runs-on: xcode-27
+    timeout-minutes: 5
+
+    steps:
+      - name: Check macOS Environment
+        run: sw_vers
+
+      - name: Check File System
+        run: |
+          echo "===== File System Information ====="
+          diskutil info /System/Volumes/Data
+
+      - name: Check APFS Structure
+        run: |
+          echo "===== APFS Containers and Volumes ====="
+          diskutil apfs list
+
+      - name: Check APFS Snapshots
+        run: |
+          echo "===== APFS Snapshots ====="
+          diskutil apfs listSnapshots / || \
+            echo "System snapshot query unavailable"
+
+      - name: Test File Permissions
+        shell: bash
+        run: |
+          echo "===== File Permission Test ====="
+
+          if [ "$(id -u)" -eq 0 ]; then
+              echo "Run this test as a non-root user"
+              exit 1
+          fi
+
+          LAB=$(mktemp -d "$RUNNER_TEMP/apfs-lab.XXXXXX")
+          FILE="$LAB/test.txt"
+
+          trap 'rm -f "$FILE"; rmdir "$LAB"' EXIT
+
+          echo "[1] Create test file"
+          echo "APFS permission experiment" > "$FILE"
+          chmod 644 "$FILE"
+
+          echo ""
+          echo "[2] Check initial permissions"
+          ls -l "$FILE"
+
+          echo ""
+          echo "[3] Change permissions to 400"
+          chmod 400 "$FILE"
+          ls -l "$FILE"
+
+          echo ""
+          echo "[4] Read test"
+          cat "$FILE"
+
+          echo ""
+          echo "[5] Write test"
+          if echo "Write test" >> "$FILE"; then
+              echo "Result: Write unexpectedly allowed"
+              exit 1
+          else
+              echo "Result: Write denied"
+          fi
+
+          echo ""
+          echo "[6] Restore permissions"
+          chmod 644 "$FILE"
+          ls -l "$FILE"
+
+          echo "Write after restore" >> "$FILE"
+          echo "Result: Write allowed"
+          cat "$FILE"
+
+          echo ""
+          echo "===== Test Completed ====="
