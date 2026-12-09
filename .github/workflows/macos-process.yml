@@ -1,0 +1,56 @@
+
+name: macOS Process Management Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  process-management:
+    runs-on: xcode-27
+    timeout-minutes: 5
+
+    steps:
+      - name: Check macOS Environment
+        run: sw_vers
+
+      - name: Test Process Management
+        shell: bash
+        run: |
+          echo "===== macOS Process Management Test ====="
+
+          echo ""
+          echo "[1] Create test process"
+          sleep 600 &
+          TEST_PID=$!
+
+          echo "Process PID: $TEST_PID"
+          echo "Parent shell PID: $$"
+
+          sleep 1
+
+          echo ""
+          echo "[2] Check process information"
+          ps -p "$TEST_PID" -o pid,ppid,state,comm
+
+          echo ""
+          echo "[3] Terminate test process"
+          kill -TERM "$TEST_PID"
+
+          wait "$TEST_PID" 2>/dev/null || true
+
+          echo ""
+          echo "[4] Verify process termination"
+
+          if ps -p "$TEST_PID" -o pid,ppid,state,comm; then
+              echo "Result: Process still exists"
+              exit 1
+          else
+              echo "Result: Process terminated"
+              echo "PID $TEST_PID is no longer listed"
+          fi
+
+          echo ""
+          echo "===== Test Completed ====="
