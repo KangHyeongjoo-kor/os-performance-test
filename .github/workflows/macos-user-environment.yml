@@ -1,0 +1,68 @@
+
+name: macOS User Environment Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  user-environment:
+    runs-on: xcode-27
+    timeout-minutes: 5
+
+    steps:
+      - name: Check macOS Environment
+        run: |
+          sw_vers
+          uname -m
+
+      - name: Test User Environment
+        shell: bash
+        run: |
+          echo "===== macOS User Environment Test ====="
+
+          echo ""
+          echo "[1] Xcode"
+          xcodebuild -version
+          xcode-select -p
+
+          echo ""
+          echo "[2] Swift"
+          swift --version
+
+          echo ""
+          echo "[3] Clang Compiler"
+          clang --version
+
+          echo ""
+          echo "[4] Homebrew Package Manager"
+          if command -v brew >/dev/null 2>&1; then
+              brew --version
+          else
+              echo "Homebrew is not installed"
+          fi
+
+          echo ""
+          echo "[5] Swift Program Build and Execution"
+
+          LAB=$(mktemp -d "$RUNNER_TEMP/swift-lab.XXXXXX")
+          cd "$LAB"
+
+          cat > hello.swift <<'EOF'
+          print("Hello, macOS!")
+
+          for i in 1...5 {
+              print("Task \(i) completed")
+          }
+          EOF
+
+          swiftc hello.swift -o hello
+
+          echo "Build completed successfully"
+          echo "Program output:"
+          ./hello
+
+          echo ""
+          echo "===== Test Completed ====="
